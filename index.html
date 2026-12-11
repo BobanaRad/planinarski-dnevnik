@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planinarski dnevnik</title>
+<meta name="theme-color" content="#22313f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lični planinarski dnevnik – miran, precizan, sa malo ponosa
+   IDEA: planinarska karta i markacije – izohipse, putokazi, kote vrhova
+   PICTURE: silueta grebena u zaglavlju i velike kote (visine) kao glavni brojevi
+   COLOUR+TYPE: noćni granit #22313f, sneg #f5f3ee, alpenglow #e0662f; Barlow Condensed za kote i naslove, Barlow za tekst
+   LAYOUT: jedna kolona za telefon, donja navigacija, kartice akcija kao zapisi u knjizi */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f3ee,#141b22);--card:light-dark(#ffffff,#1d2730);--ink:light-dark(#1d2630,#e9e6df);
+--mute:light-dark(#66707a,#9aa5af);--line:light-dark(#e2ddd3,#2c3843);--night:#22313f;--glow:#e0662f;
+--glowsoft:light-dark(#fbe3d6,#4a2b1d);--ok:light-dark(#2f7a55,#7fd1a6);--okbg:light-dark(#e2f1e8,#1d3a2c);
+--warn:light-dark(#b2531c,#f2a36f);--warnbg:light-dark(#fbe6d8,#43291a);--todo:light-dark(#8a6a00,#f0cf6a);--todobg:light-dark(#fbf1cc,#3d3416)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--night);color:#f5f3ee;position:relative;overflow:hidden;padding:calc(14px + env(safe-area-inset-top)) 18px 0}
+.top .row{display:flex;align-items:center;gap:10px;position:relative;z-index:2}
+.top h1{font-size:26px;letter-spacing:.3px;flex:1}
+.top .ridge{display:block;width:100%;height:46px;margin-top:6px}
+.iconbtn{background:none;border:0;color:inherit;min-width:44px;min-height:44px;border-radius:10px;cursor:pointer;font-size:15px}
+.iconbtn:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+</style>
+<header class="top">
+  <div class="row">
+    <h1>Planinarski dnevnik</h1>
+    <button class="iconbtn hidden" id="logoutBtn" aria-label="Odjava">Odjava</button>
+  </div>
+  <svg class="ridge" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 46 L0 34 L40 22 L62 28 L98 8 L120 18 L150 4 L178 20 L206 14 L240 30 L268 16 L300 26 L330 12 L360 24 L400 18 L400 46Z" fill="#2f4354"/>
+    <path d="M0 46 L0 40 L52 30 L84 36 L130 24 L170 34 L214 26 L256 38 L302 30 L350 36 L400 30 L400 46Z" fill="var(--bg)"/>
+    <path d="M150 4 L162 12 L156 12 L170 16" stroke="#f5f3ee" stroke-width="1.5" fill="none" opacity=".7"/>
+  </svg>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:6px 16px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stack>*+*{margin-top:12px}
+.btn{border:0;border-radius:12px;min-height:46px;padding:0 18px;font-weight:600;cursor:pointer;background:var(--night);color:#f5f3ee}
+.btn.glow{background:var(--glow);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--glow);outline-offset:0;border-color:transparent}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.msg{font-size:15px;color:var(--warn);margin-top:8px}
+.muted{color:var(--mute);font-size:14px}
+</style>
+<main id="main">
+  <section id="loginView" class="hidden">
+    <div class="card stack" style="margin-top:18px">
+      <h2 style="font-size:30px">Prijava</h2>
+      <p class="muted" style="margin:0">Prijavi se nalogom koji si napravila u Supabase-u. Na ovom uređaju ostaješ prijavljena.</p>
+      <form id="loginForm" class="stack">
+        <div><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email" required></div>
+        <div><label for="lPass">Lozinka</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+        <button class="btn glow" type="submit" style="width:100%">Prijavi se</button>
+        <div id="loginMsg" class="msg"></div>
+      </form>
+    </div>
+  </section>
+  <section id="appView" class="hidden"></section>
+  <p id="loading" class="muted" style="text-align:center;margin-top:40px">Učitavam…</p>
+</main>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.tab{background:none;border:0;min-height:62px;font-size:13px;color:var(--mute);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}
+.tab svg{width:22px;height:22px}
+.tab[aria-current=page]{color:var(--glow);font-weight:600}
+.tab .badge{position:absolute;top:6px;left:calc(50% + 6px);background:var(--glow);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:17px}
+.tab.add{color:var(--ink)}.tab.add span.plus{background:var(--glow);color:#fff;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:26px;line-height:1}
+</style>
+<nav class="nav hidden" id="nav" aria-label="Glavna navigacija">
+  <button class="tab" data-tab="pregled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20l6-11 4 6 3-4 5 9z"/></svg>Pregled</button>
+  <button class="tab" data-tab="akcije"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11l3 3v13H5z M8 10h8 M8 14h8 M8 18h5"/></svg>Akcije</button>
+  <button class="tab add" id="addBtn" aria-label="Nova akcija"><span class="plus">+</span></button>
+  <button class="tab" data-tab="vrhovi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 17H3z M9 14l3-3 3 3"/></svg>Vrhovi</button>
+  <button class="tab" data-tab="sredi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16 M4 12h10 M4 18h7 M17 15l2 2 3-4"/></svg>Sređivanje<span class="badge hidden" id="pendBadge"></span></button>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(10,15,20,.5);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet .panel{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet .phead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.sheet .phead h2{flex:1;font-size:26px}
+.toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--night);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;max-width:90vw}
+</style>
+<div class="sheet hidden" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<style>
+/* Pregled */
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.hero .num{font-size:clamp(30px,9vw,46px)}.hero .lbl{font-size:13px;color:var(--mute)}
+.kote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kota{border-radius:14px;padding:14px 16px;background:var(--night);color:#f5f3ee;position:relative;overflow:hidden}
+.kota .num{font-size:44px}.kota .lbl{font-size:14px;opacity:.9;max-width:70%;position:relative;z-index:1}
+.kota svg{position:absolute;right:-6px;bottom:-4px;width:90px;opacity:.25}
+.sec{margin-top:16px}.sec h3{font-size:22px;margin-bottom:10px}
+.bars .b{display:grid;grid-template-columns:3.2em minmax(0,1fr) 5.5em;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.bars .track{height:16px;background:var(--line);border-radius:4px;overflow:hidden}.bars .fill{height:100%;background:var(--glow);border-radius:4px}
+.bars .v{text-align:right;white-space:nowrap;color:var(--mute)}
+.pend .num{flex:none}.pend{display:flex;gap:12px;align-items:center;background:var(--todobg);color:var(--todo);border-radius:14px;padding:12px 14px;border:0;width:100%;text-align:left;cursor:pointer;font-size:15px}
+.toplist .t{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.toplist .t:last-child{border:0}.toplist .h{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:20px;white-space:nowrap}
+</style>
+
+<style>
+/* Liste */
+.tools{display:flex;gap:8px;margin:8px 0 10px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 14px;min-height:38px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--night);color:#f5f3ee;border-color:var(--night)}
+.yearh{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:24px;margin:16px 0 6px;display:flex;justify-content:space-between;align-items:baseline}
+.yearh small{font-family:Barlow;font-weight:500;font-size:13px;color:var(--mute)}
+.entry{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.entry .d{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.entry .ti{font-weight:600;margin:2px 0 4px}
+.entry .m{font-size:14px;color:var(--mute)}
+.pk{display:inline-block;font-size:13px;background:var(--glowsoft);border-radius:6px;padding:1px 7px;margin:2px 4px 0 0}
+.pk.no{background:var(--line);text-decoration:line-through;opacity:.8}
+.st{font-size:12px;border-radius:6px;padding:1px 7px;font-weight:600}
+.st.Proveri{background:var(--warnbg);color:var(--warn)}.st.Dopuni{background:var(--todobg);color:var(--todo)}
+.peak{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:12px;align-items:center}
+.peak .h{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:26px;line-height:1}
+.peak .h small{font-size:13px;font-weight:500;color:var(--mute)}
+.cnt{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:20px;text-align:right}
+.cnt small{display:block;font-family:Barlow;font-weight:500;font-size:12px;color:var(--mute)}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.note{font-size:14px;background:var(--bg);border-radius:8px;padding:6px 8px;margin-top:6px}
+</style>
+
+<style>
+/* Forme */
+.sel{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card)}
+.selrow{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.selrow:last-child{border:0}.selrow .n{flex:1}
+.tog{min-height:36px;border-radius:8px;border:1px solid var(--line);padding:0 10px;cursor:pointer;background:var(--okbg);color:var(--ok);font-weight:600}
+.tog.no{background:var(--warnbg);color:var(--warn)}
+.sugg{max-height:220px;overflow:auto;margin-top:6px}
+.sugg button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);min-height:44px;padding:0 6px;cursor:pointer}
+.formbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.formbtns .btn{flex:1}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL = "https://farsnbzrksokbgyupgqr.supabase.co";
+const SB_KEY = "sb_publishable_vig7yEg3504tRJj2gNeGMQ_lH4Fvt4k";
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf = n => Math.round(n).toLocaleString("sr-RS");
+const TYPES = ["Planinarenje","Zimski uspon","Visokogorski uspon","Trka","Ferata","Šetnja","Trening","Orijentacija","Skijanje","Obuka","Markiranje"];
+const STAT = ["OK","Proveri","Dopuni"];
+let D = {peaks:[],actions:[],links:[]};
+let ui = {tab:"pregled", year:"Sve", q:"", pf:"2000", pq:"", sf:"akcije"};
+try{ Object.assign(ui, JSON.parse(localStorage.getItem("pd_ui")||"{}")); }catch(e){}
+const saveUi = () => { try{ localStorage.setItem("pd_ui", JSON.stringify(ui)); }catch(e){} };
+
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.remove("hidden"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.add("hidden"),2600); }
+function fmtDate(a){
+  const f = s => { const [y,m,d]=s.split("-"); return `${d}.${m}.${y}`; };
+  if(!a.date_from) return `${a.year} · datum nepoznat`;
+  return a.date_to && a.date_to!==a.date_from ? `${f(a.date_from).slice(0,6)}–${f(a.date_to)}` : f(a.date_from);
+}
+
+/* ---------- podaci ---------- */
+async function loadAll(){
+  const [p,a,l] = await Promise.all([
+    sb.from("peaks").select("*").order("height_m",{ascending:false,nullsFirst:false}),
+    sb.from("actions").select("*"),
+    sb.from("action_peaks").select("*")]);
+  const err = p.error||a.error||l.error; if(err) throw err;
+  D = {peaks:p.data, actions:a.data, links:l.data};
+  derive();
+}
+let byId={}, linksA={}, linksP={};
+function derive(){
+  byId={}; linksA={}; linksP={};
+  D.peaks.forEach(p=>byId[p.id]=p);
+  D.links.forEach(l=>{ (linksA[l.action_id]??=[]).push(l); (linksP[l.peak_id]??=[]).push(l); });
+  const actById={}; D.actions.forEach(a=>actById[a.id]=a);
+  D.peaks.forEach(p=>{
+    const ls=(linksP[p.id]||[]).filter(l=>l.summited);
+    p._asc = ls.reduce((s,l)=>s+l.ascents,0);
+    const ys = ls.map(l=>actById[l.action_id]).filter(Boolean).map(a=>a.year).sort();
+    p._years=[...new Set(ys)]; p._first=ys[0];
+  });
+  D.actions.sort((x,y)=> (y.year-x.year) || ((y.date_from||"")>(x.date_from||"")?1:(y.date_from||"")<(x.date_from||"")?-1:0));
+  const pend = D.actions.filter(a=>a.status!=="OK").length + D.peaks.filter(p=>p.status!=="OK").length;
+  const b=$("#pendBadge"); b.textContent=pend; b.classList.toggle("hidden",!pend);
+}
+
+/* ---------- prikazi ---------- */
+function render(){
+  document.querySelectorAll(".tab[data-tab]").forEach(t=>t.setAttribute("aria-current", t.dataset.tab===ui.tab?"page":"false"));
+  const v=$("#appView");
+  v.innerHTML = ({pregled:vPregled, akcije:vAkcije, vrhovi:vVrhovi, sredi:vSredi})[ui.tab]();
+  window.scrollTo(0,0);
+}
+
+function vPregled(){
+  if(!D.peaks.length && !D.actions.length){
+    return `<div class="card stack" style="margin-top:12px"><h2 style="font-size:28px">Dobrodošla!</h2>
+    <p style="margin:0">Baza je prazna. Uvezi svoje dosadašnje akcije i vrhove iz pripremljenog spiska (176 akcija, 131 vrh). Sve stavke koje treba proveriti ili dopuniti biće označene.</p>
+    <button class="btn glow" data-act="import">Uvezi moje podatke</button><div id="impMsg" class="muted"></div></div>`;
+  }
+  const A=D.actions, km=A.reduce((s,a)=>s+(+a.distance_km||0),0), up=A.reduce((s,a)=>s+(a.ascent_m||0),0);
+  const summ=D.peaks.filter(p=>p._asc>0&&p.height_m);
+  const p2=summ.filter(p=>p.height_m>=2000).length, p4=summ.filter(p=>p.height_m>=4000).length;
+  const years=[...new Set(A.map(a=>a.year))].sort((a,b)=>b-a);
+  const yRows=years.map(y=>{const as=A.filter(a=>a.year===y);return {y,n:as.length,up:as.reduce((s,a)=>s+(a.ascent_m||0),0),km:as.reduce((s,a)=>s+(+a.distance_km||0),0)}});
+  const maxUp=Math.max(1,...yRows.map(r=>r.up));
+  const ctry={}; A.forEach(a=>{ if(a.country) a.country.split("/").forEach(c=>ctry[c.trim()]=(ctry[c.trim()]||0)+1); });
+  const cRows=Object.entries(ctry).sort((a,b)=>b[1]-a[1]); const maxC=Math.max(1,...cRows.map(r=>r[1]));
+  const top=summ.slice().sort((a,b)=>b.height_m-a.height_m).slice(0,6);
+  const pend=A.filter(a=>a.status!=="OK").length+D.peaks.filter(p=>p.status!=="OK").length;
+  const tri=`<svg viewBox="0 0 90 60"><path d="M0 60 L30 14 L44 32 L60 6 L90 60Z" fill="#fff"/></svg>`;
+  return `
+  <div class="hero">
+    <div><div class="num">${nf(A.length)}</div><div class="lbl">akcija</div></div>
+    <div><div class="num">${nf(km)}</div><div class="lbl">kilometara*</div></div>
+    <div><div class="num">${nf(up)}</div><div class="lbl">metara uspona*</div></div>
+  </div>
+  <div class="kote">
+    <button class="kota" data-goto="vrhovi:2000" style="border:0;text-align:left;cursor:pointer"><div class="num">${p2}</div><div class="lbl">vrhova preko 2000 m</div>${tri}</button>
+    <button class="kota" data-goto="vrhovi:4000" style="border:0;text-align:left;cursor:pointer;background:var(--glow)"><div class="num">${p4}</div><div class="lbl">vrhova preko 4000 m</div>${tri}</button>
+  </div>
+  ${pend?`<div class="sec"><button class="pend" data-goto="sredi"><span class="num" style="font-size:28px">${pend}</span><span>stavki čeka sređivanje – brojke su zato još nepotpune. Dodirni da sređuješ.</span></button></div>`:""}
+  <div class="sec card"><h3>Uspon po godinama</h3><div class="bars">
+    ${yRows.map(r=>`<div class="b"><span>${r.y}</span><div class="track"><div class="fill" style="width:${(r.up/maxUp*100).toFixed(1)}%"></div></div><span class="v">${nf(r.up)} m</span></div>
+    <div class="muted" style="margin:-4px 0 6px 3.7em;font-size:12px">${r.n} akcija · ${nf(r.km)} km</div>`).join("")}
+  </div><p class="muted" style="margin:6px 0 0;font-size:12px">* Samo akcije za koje su upisani km i uspon.</p></div>
+  <div class="sec card"><h3>Najviši popeti vrhovi</h3><div class="toplist">
+    ${top.map(p=>`<div class="t"><span>${esc(p.name)}<br><span class="muted">${esc(p.country||"")}${p._first?" · "+p._first:""}</span></span><span class="h">${p.height_m} m</span></div>`).join("")}
+  </div></div>
+  <div class="sec card"><h3>Po državama</h3><div class="bars">
+    ${cRows.map(([c,n])=>`<div class="b" style="grid-template-columns:7.5em minmax(0,1fr) 2.5em"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${(n/maxC*100).toFixed(1)}%;background:var(--night)"></div></div><span class="v">${n}</span></div>`).join("")}
+  </div></div>`;
+}
+
+function actionCard(a){
+  const ls=(linksA[a.id]||[]);
+  return `<button class="entry" data-edit-a="${esc(a.id)}">
+    <div class="d"><span>${esc(fmtDate(a))}</span>${a.type?`<span>· ${esc(a.type)}</span>`:""}${a.status!=="OK"?`<span class="st ${esc(a.status)}">${esc(a.status)}</span>`:""}</div>
+    <div class="ti">${esc(a.title)}</div>
+    ${ls.length?`<div>${ls.map(l=>{const p=byId[l.peak_id];return p?`<span class="pk ${l.summited?"":"no"}">${esc(p.name)}${p.height_m?" "+p.height_m:""}${l.ascents>1?" ×"+l.ascents:""}</span>`:""}).join("")}</div>`:""}
+    ${(a.distance_km||a.ascent_m)?`<div class="m" style="margin-top:4px">${a.distance_km?esc(a.distance_km)+" km":""}${a.distance_km&&a.ascent_m?" · ":""}${a.ascent_m?"↑ "+a.ascent_m+" m":""}${a.descent_m?" · ↓ "+a.descent_m+" m":""}</div>`:""}
+  </button>`;
+}
+
+function vAkcije(){
+  const years=[...new Set(D.actions.map(a=>a.year))].sort((a,b)=>b-a);
+  const q=ui.q.trim().toLowerCase();
+  let list=D.actions.filter(a=>ui.year==="Sve"||a.year===+ui.year);
+  if(q) list=list.filter(a=>[a.title,a.organizer,a.country,a.tour,a.type,...(linksA[a.id]||[]).map(l=>byId[l.peak_id]?.name)].join(" ").toLowerCase().includes(q));
+  const groups={}; list.forEach(a=>(groups[a.year]??=[]).push(a));
+  return `<div class="tools"><input id="qA" type="search" placeholder="Traži akciju, vrh, društvo…" value="${esc(ui.q)}" aria-label="Pretraga akcija"></div>
+  <div class="chips">${["Sve",...years].map(y=>`<button class="chip" data-year="${y}" aria-pressed="${String(ui.year)===String(y)}">${y}</button>`).join("")}</div>
+  ${list.length?Object.keys(groups).sort((a,b)=>b-a).map(y=>{const g=groups[y];const up=g.reduce((s,a)=>s+(a.ascent_m||0),0);
+    return `<div class="yearh">${y}<small>${g.length} akcija · ↑ ${nf(up)} m</small></div>${g.map(actionCard).join("")}`}).join("")
+  :`<div class="empty">Nema akcija za ovaj izbor.</div>`}`;
+}
+
+function vVrhovi(){
+  const q=ui.pq.trim().toLowerCase();
+  let list=D.peaks.slice();
+  if(ui.pf==="2000") list=list.filter(p=>p._asc>0&&p.height_m>=2000);
+  if(ui.pf==="4000") list=list.filter(p=>p._asc>0&&p.height_m>=4000);
+  if(q) list=list.filter(p=>[p.name,p.massif,p.country].join(" ").toLowerCase().includes(q));
+  const lbl={"4000":"popetih vrhova preko 4000 m","2000":"popetih vrhova preko 2000 m","svi":"vrhova u katalogu"}[ui.pf];
+  return `<div class="chips" style="margin-top:10px">${[["4000","4000+"],["2000","2000+"],["svi","Katalog"]].map(([k,t])=>`<button class="chip" data-pf="${k}" aria-pressed="${ui.pf===k}">${t}</button>`).join("")}
+  <button class="chip" data-act="newpeak">+ Novi vrh</button></div>
+  <div class="tools"><input id="qP" type="search" placeholder="Traži vrh, masiv, državu…" value="${esc(ui.pq)}" aria-label="Pretraga vrhova"></div>
+  <div class="yearh" style="margin-top:4px">${list.length} <small>${lbl}</small></div>
+  ${list.map(p=>`<button class="entry" data-edit-p="${esc(p.id)}"><div class="peak">
+    <div class="h">${p.height_m??"?"}<br><small>m</small></div>
+    <div><div class="ti" style="margin:0">${esc(p.name)} ${p.status!=="OK"?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:""}</div>
+    <div class="m">${esc([p.massif,p.country].filter(Boolean).join(" · "))}</div></div>
+    <div class="cnt">${p._asc||"–"}<small>${p._asc?(p._years.join(", ")):"nije popet"}</small></div></div></button>`).join("")||`<div class="empty">Nema vrhova za ovaj izbor.</div>`}`;
+}
+
+function vSredi(){
+  const A=D.actions.filter(a=>a.status!=="OK"), P=D.peaks.filter(p=>p.status!=="OK");
+  const sorted=x=>x.slice().sort((a,b)=>(a.status==="Proveri"?0:1)-(b.status==="Proveri"?0:1));
+  return `<p class="muted" style="margin:12px 0 6px">Kad središ stavku, promeni joj status u OK (ili dodirni „Sređeno“) i ona nestaje sa spiska.</p>
+  <div class="chips"><button class="chip" data-sf="akcije" aria-pressed="${ui.sf==="akcije"}">Akcije (${A.length})</button><button class="chip" data-sf="vrhovi" aria-pressed="${ui.sf==="vrhovi"}">Vrhovi (${P.length})</button></div>
+  ${ui.sf==="akcije"
+    ? (sorted(A).map(a=>`<div class="entry" style="cursor:default"><div class="d"><span class="st ${esc(a.status)}">${esc(a.status)}</span><span>${esc(fmtDate(a))}</span></div>
+      <div class="ti">${esc(a.title)}</div>${a.notes?`<div class="note">${esc(a.notes)}</div>`:""}
+      <div class="formbtns" style="margin-top:8px"><button class="btn ghost" data-edit-a="${esc(a.id)}">Otvori</button><button class="btn" data-ok-a="${esc(a.id)}">Sređeno</button></div></div>`).join("")||`<div class="empty">Sve akcije su sređene.</div>`)
+    : (sorted(P).map(p=>`<div class="entry" style="cursor:default"><div class="d"><span class="st ${esc(p.status)}">${esc(p.status)}</span><span>${p.height_m??"?"} m</span></div>
+      <div class="ti">${esc(p.name)}</div>${p.note?`<div class="note">${esc(p.note)}</div>`:""}
+      <div class="formbtns" style="margin-top:8px"><button class="btn ghost" data-edit-p="${esc(p.id)}">Otvori</button><button class="btn" data-ok-p="${esc(p.id)}">Sređeno</button></div></div>`).join("")||`<div class="empty">Svi vrhovi su sređeni.</div>`)}`;
+}
+
+/* ---------- forme ---------- */
+const openSheet = html => { $("#panel").innerHTML=html; $("#sheet").classList.remove("hidden"); document.body.style.overflow="hidden"; };
+const closeSheet = () => { $("#sheet").classList.add("hidden"); document.body.style.overflow=""; };
+const opt = (arr,val) => arr.map(x=>`<option ${x===val?"selected":""}>${esc(x)}</option>`).join("");
+const dl = (id,vals) => `<datalist id="${id}">${[...new Set(vals.filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
+let draftPeaks=[];
+
+function actionForm(a){
+  a = a || {year:new Date().getFullYear(), status:"OK", type:"Planinarenje"};
+  draftPeaks=(a.id?(linksA[a.id]||[]):[]).map(l=>({peak_id:l.peak_id,summited:l.summited,ascents:l.ascents}));
+  openSheet(`<div class="phead"><h2>${a.id?"Izmena akcije":"Nova akcija"}</h2><button class="iconbtn" data-act="close" aria-label="Zatvori">✕</button></div>
+  <form id="aForm" class="stack" data-id="${esc(a.id||"")}">
+    <div><label for="fTitle">Akcija / ruta *</label><input id="fTitle" required value="${esc(a.title||"")}"></div>
+    <div class="grid2"><div><label for="fFrom">Datum od</label><input id="fFrom" type="date" value="${esc(a.date_from||"")}"></div>
+      <div><label for="fTo">Datum do</label><input id="fTo" type="date" value="${esc(a.date_to||"")}"></div></div>
+    <div class="grid2"><div><label for="fYear">Godina *</label><input id="fYear" type="number" inputmode="numeric" required value="${esc(a.year)}"></div>
+      <div><label for="fType">Tip</label><select id="fType">${opt(TYPES,a.type)}</select></div></div>
+    <div><label>Vrhovi</label><div class="sel" id="selPeaks"></div>
+      <input id="peakQ" placeholder="Dodaj vrh – kucaj ime…" style="margin-top:8px" autocomplete="off"><div class="sugg" id="peakSugg"></div></div>
+    <div class="grid3"><div><label for="fKm">Km</label><input id="fKm" type="number" step="0.01" inputmode="decimal" value="${esc(a.distance_km??"")}"></div>
+      <div><label for="fUp">Uspon m</label><input id="fUp" type="number" inputmode="numeric" value="${esc(a.ascent_m??"")}"></div>
+      <div><label for="fDown">Spust m</label><input id="fDown" type="number" inputmode="numeric" value="${esc(a.descent_m??"")}"></div></div>
+    <div class="grid2"><div><label for="fOrg">Organizator / društvo</label><input id="fOrg" list="dlOrg" value="${esc(a.organizer||"")}"></div>
+      <div><label for="fCtry">Država</label><input id="fCtry" list="dlCtry" value="${esc(a.country||"")}"></div></div>
+    ${dl("dlOrg",D.actions.map(x=>x.organizer))}${dl("dlCtry",[...D.actions.map(x=>x.country),...D.peaks.map(x=>x.country)])}${dl("dlTour",D.actions.map(x=>x.tour))}
+    <div class="grid2"><div><label for="fTour">Višednevna tura</label><input id="fTour" list="dlTour" value="${esc(a.tour||"")}"></div>
+      <div><label for="fRate">Ocena</label><select id="fRate"><option value="">–</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${a.rating===n?"selected":""}>${"★".repeat(n)}</option>`).join("")}</select></div></div>
+    <div><label for="fNotes">Beleške / utisci</label><textarea id="fNotes">${esc(a.notes||"")}</textarea></div>
+    <div><label for="fStat">Status</label><select id="fStat">${opt(STAT,a.status)}</select></div>
+    <div class="formbtns"><button class="btn glow" type="submit">Sačuvaj</button>${a.id?`<button class="btn danger" type="button" data-act="delA">Obriši</button>`:""}</div>
+    <div id="aMsg" class="msg"></div>
+  </form>`);
+  drawSel();
+  $("#fFrom").addEventListener("change",e=>{ if(e.target.value) $("#fYear").value=e.target.value.slice(0,4); });
+  $("#peakQ").addEventListener("input",drawSugg);
+}
+function drawSel(){
+  $("#selPeaks").innerHTML = draftPeaks.length ? draftPeaks.map((d,i)=>{const p=byId[d.peak_id]||{name:"?"};
+    return `<div class="selrow"><span class="n">${esc(p.name)} <span class="muted">${p.height_m??""}</span></span>
+    <button type="button" class="tog ${d.summited?"":"no"}" data-tog="${i}">${d.summited?"✔ popet":"✖ nije"}</button>
+    <button type="button" class="tog" style="background:var(--bg);color:var(--ink)" data-asc="${i}">×${d.ascents}</button>
+    <button type="button" class="iconbtn" data-rm="${i}" aria-label="Ukloni">✕</button></div>`}).join("")
+    : `<div class="muted" style="padding:4px">Još nema vrhova.</div>`;
+}
+function drawSugg(){
+  const q=$("#peakQ").value.trim().toLowerCase(); const box=$("#peakSugg");
+  if(!q){ box.innerHTML=""; return; }
+  const hits=D.peaks.filter(p=>p.name.toLowerCase().includes(q)&&!draftPeaks.some(d=>d.peak_id===p.id)).slice(0,8);
+  box.innerHTML = hits.map(p=>`<button type="button" data-addp="${esc(p.id)}"><span>${esc(p.name)}</span><span class="muted">${p.height_m??""} ${esc(p.country||"")}</span></button>`).join("")
+    + `<button type="button" data-newp="1"><span>+ Novi vrh „${esc($("#peakQ").value.trim())}“</span></button>`;
+}
+
+function peakForm(p, fromAction){
+  p = p || {status:"OK", name: fromAction||""};
+  const ls=p.id?(linksP[p.id]||[]):[];
+  const acts=ls.map(l=>({l,a:D.actions.find(a=>a.id===l.action_id)})).filter(x=>x.a);
+  openSheet(`<div class="phead"><h2>${p.id?"Vrh":"Novi vrh"}</h2><button class="iconbtn" data-act="${fromAction!==undefined?"backA":"close"}" aria-label="Zatvori">✕</button></div>
+  <form id="pForm" class="stack" data-id="${esc(p.id||"")}" data-from="${fromAction!==undefined?"1":""}">
+    <div><label for="gName">Naziv *</label><input id="gName" required value="${esc(p.name||"")}"></div>
+    <div class="grid2"><div><label for="gH">Visina (m)</label><input id="gH" type="number" inputmode="numeric" value="${esc(p.height_m??"")}"></div>
+      <div><label for="gC">Država</label><input id="gC" list="dlC2" value="${esc(p.country||"")}"></div></div>
+    ${dl("dlC2",D.peaks.map(x=>x.country))}${dl("dlM",D.peaks.map(x=>x.massif))}
+    <div><label for="gM">Planina / masiv</label><input id="gM" list="dlM" value="${esc(p.massif||"")}"></div>
+    <div class="grid2"><div><label for="gLat">Geo. širina</label><input id="gLat" type="number" step="any" value="${esc(p.lat??"")}"></div>
+      <div><label for="gLon">Geo. dužina</label><input id="gLon" type="number" step="any" value="${esc(p.lon??"")}"></div></div>
+    <div><label for="gNote">Napomena</label><textarea id="gNote">${esc(p.note||"")}</textarea></div>
+    <div><label for="gS">Status</label><select id="gS">${opt(STAT,p.status)}</select></div>
+    <div class="formbtns"><button class="btn glow" type="submit">Sačuvaj</button></div>
+    <div id="pMsg" class="msg"></div>
+  </form>
+  ${p.id?`<div class="sec"><h3 style="font-size:20px">Posete (${acts.length})</h3>${acts.map(({a})=>actionCard(a)).join("")||`<div class="muted">Nijedna akcija još nije vezana za ovaj vrh.</div>`}</div>
+  <div class="sec card stack"><h3 style="font-size:20px">Spoji sa drugim vrhom</h3><p class="muted" style="margin:0">Ako je ovo duplikat, sve posete prelaze na izabrani vrh, a ovaj se briše.</p>
+    <select id="mergeTo"><option value="">Izaberi vrh…</option>${D.peaks.filter(x=>x.id!==p.id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} ${x.height_m??""}</option>`).join("")}</select>
+    <button class="btn ghost" data-act="merge" data-id="${esc(p.id)}">Spoji</button>
+    <button class="btn danger" data-act="delP" data-id="${esc(p.id)}">Obriši vrh</button><div id="mMsg" class="msg"></div></div>`:""}`);
+}
+
+let pendingAction=null;
+async function saveAction(f){
+  const g=id=>$(id).value.trim(), num=v=>v===""?null:+v;
+  const row={title:g("#fTitle"), date_from:g("#fFrom")||null, date_to:g("#fTo")||null, year:+g("#fYear"), type:g("#fType")||null,
+    distance_km:num(g("#fKm")), ascent_m:num(g("#fUp")), descent_m:num(g("#fDown")), organizer:g("#fOrg")||null, country:g("#fCtry")||null,
+    tour:g("#fTour")||null, rating:num(g("#fRate")), notes:g("#fNotes")||null, status:g("#fStat")};
+  let id=f.dataset.id;
+  const r = id ? await sb.from("actions").update(row).eq("id",id) : await sb.from("actions").insert({...row,id:(id=crypto.randomUUID())});
+  if(r.error) return $("#aMsg").textContent="Greška: "+r.error.message;
+  const d=await sb.from("action_peaks").delete().eq("action_id",id);
+  if(d.error) return $("#aMsg").textContent="Greška: "+d.error.message;
+  if(draftPeaks.length){ const i=await sb.from("action_peaks").insert(draftPeaks.map(x=>({...x,action_id:id})));
+    if(i.error) return $("#aMsg").textContent="Greška: "+i.error.message; }
+  closeSheet(); await refresh(); toast("Akcija sačuvana");
+}
+async function savePeak(f){
+  const g=id=>$(id).value.trim(), num=v=>v===""?null:+v;
+  const row={name:g("#gName"),height_m:num(g("#gH")),country:g("#gC")||null,massif:g("#gM")||null,lat:num(g("#gLat")),lon:num(g("#gLon")),note:g("#gNote")||null,status:g("#gS")};
+  let id=f.dataset.id;
+  const r = id ? await sb.from("peaks").update(row).eq("id",id) : await sb.from("peaks").insert({...row,id:(id=crypto.randomUUID())});
+  if(r.error) return $("#pMsg").textContent="Greška: "+r.error.message;
+  await loadAll();
+  if(f.dataset.from && pendingAction){ const pa=pendingAction; pendingAction=null; const keep=draftPeaks; actionForm(pa); draftPeaks=[...keep,{peak_id:id,summited:true,ascents:1}]; drawSel(); }
+  else { closeSheet(); render(); }
+  toast("Vrh sačuvan");
+}
+async function refresh(){ try{ await loadAll(); render(); }catch(e){ toast("Greška pri učitavanju: "+e.message); } }
+
+function confirmIn(el, text, fn){
+  el.innerHTML=`${esc(text)} <button type="button" class="btn danger" style="min-height:38px;margin-left:6px" id="cYes">Da</button> <button type="button" class="btn ghost" style="min-height:38px" id="cNo">Ne</button>`;
+  $("#cYes").onclick=fn; $("#cNo").onclick=()=>el.textContent="";
+}
+
+/* ---------- uvoz ---------- */
+async function importData(btn){
+  const msg=$("#impMsg"); btn.disabled=true;
+  try{
+    msg.textContent="Preuzimam spisak…";
+    const seed=await (await fetch("seed.json")).json();
+    const pid={}; const peaks=seed.peaks.map(p=>{const id=crypto.randomUUID(); pid[p.name]=id; return {...p,id};});
+    const links=[]; const acts=seed.actions.map(a=>{const id=crypto.randomUUID(); a.peaks.forEach(x=>links.push({action_id:id,peak_id:pid[x.name],summited:x.summited,ascents:x.ascents})); const {peaks:_,...rest}=a; return {...rest,id};});
+    const put=async(tbl,rows,lbl)=>{ for(let i=0;i<rows.length;i+=100){ msg.textContent=`${lbl}: ${Math.min(i+100,rows.length)} / ${rows.length}`;
+      const r=await sb.from(tbl).insert(rows.slice(i,i+100)); if(r.error) throw r.error; } };
+    await put("peaks",peaks,"Vrhovi"); await put("actions",acts,"Akcije"); await put("action_peaks",links,"Veze");
+    await refresh(); toast("Uvoz završen");
+  }catch(e){ msg.textContent="Greška: "+e.message+" – javi Claude-u ovu poruku."; btn.disabled=false; }
+}
+
+/* ---------- događaji ---------- */
+document.addEventListener("click", async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(e.target===$("#sheet")) return;
+  const ds=t.dataset;
+  if(ds.tab){ ui.tab=ds.tab; saveUi(); render(); return; }
+  if(ds.goto){ const [tab,pf]=ds.goto.split(":"); ui.tab=tab; if(pf) ui.pf=pf; saveUi(); render(); return; }
+  if(ds.year){ ui.year=ds.year; saveUi(); render(); return; }
+  if(ds.pf){ ui.pf=ds.pf; saveUi(); render(); return; }
+  if(ds.sf){ ui.sf=ds.sf; saveUi(); render(); return; }
+  if(ds.editA){ actionForm(D.actions.find(a=>a.id===ds.editA)); return; }
+  if(ds.editP){ peakForm(D.peaks.find(p=>p.id===ds.editP)); return; }
+  if(ds.okA||ds.okP){ const r=await sb.from(ds.okA?"actions":"peaks").update({status:"OK"}).eq("id",ds.okA||ds.okP);
+    if(r.error) return toast("Greška: "+r.error.message); await refresh(); toast("Označeno kao sređeno"); return; }
+  if(ds.tog){ const d=draftPeaks[+ds.tog]; d.summited=!d.summited; drawSel(); return; }
+  if(ds.asc){ const d=draftPeaks[+ds.asc]; d.ascents=d.ascents>=5?1:d.ascents+1; drawSel(); return; }
+  if(ds.rm){ draftPeaks.splice(+ds.rm,1); drawSel(); return; }
+  if(ds.addp){ draftPeaks.push({peak_id:ds.addp,summited:true,ascents:1}); $("#peakQ").value=""; drawSugg(); drawSel(); return; }
+  if(ds.newp){ const f=$("#aForm"); pendingAction={...(D.actions.find(a=>a.id===f.dataset.id)||{}),
+      title:$("#fTitle").value,date_from:$("#fFrom").value||null,date_to:$("#fTo").value||null,year:+$("#fYear").value,type:$("#fType").value,
+      distance_km:$("#fKm").value||null,ascent_m:$("#fUp").value||null,descent_m:$("#fDown").value||null,organizer:$("#fOrg").value,country:$("#fCtry").value,
+      tour:$("#fTour").value,rating:+$("#fRate").value||null,notes:$("#fNotes").value,status:$("#fStat").value};
+    const keep=draftPeaks; peakForm(null,$("#peakQ").value.trim()); draftPeaks=keep; return; }
+  switch(ds.act){
+    case "close": closeSheet(); return;
+    case "backA": { const pa=pendingAction; pendingAction=null; const keep=draftPeaks; actionForm(pa); draftPeaks=keep; drawSel(); return; }
+    case "import": importData(t); return;
+    case "newpeak": peakForm(null); return;
+    case "delA": confirmIn($("#aMsg"),"Sigurno brišeš ovu akciju?",async()=>{ const id=$("#aForm").dataset.id;
+      const r=await sb.from("actions").delete().eq("id",id); if(r.error) return $("#aMsg").textContent="Greška: "+r.error.message; closeSheet(); await refresh(); toast("Akcija obrisana"); }); return;
+    case "delP": { if((linksP[ds.id]||[]).length) return $("#mMsg").textContent="Vrh je vezan za akcije – prvo ga spoji sa drugim vrhom ili ukloni iz akcija.";
+      confirmIn($("#mMsg"),"Sigurno brišeš ovaj vrh?",async()=>{ const r=await sb.from("peaks").delete().eq("id",ds.id); if(r.error) return $("#mMsg").textContent="Greška: "+r.error.message; closeSheet(); await refresh(); toast("Vrh obrisan"); }); return; }
+    case "merge": { const to=$("#mergeTo").value; if(!to) return $("#mMsg").textContent="Izaberi vrh sa kojim spajaš.";
+      confirmIn($("#mMsg"),`Spojiti sa „${byId[to].name}“?`,async()=>{
+        const u=await sb.from("action_peaks").update({peak_id:to}).eq("peak_id",ds.id); if(u.error) return $("#mMsg").textContent="Greška: "+u.error.message;
+        const r=await sb.from("peaks").delete().eq("id",ds.id); if(r.error) return $("#mMsg").textContent="Greška: "+r.error.message;
+        closeSheet(); await refresh(); toast("Vrhovi spojeni"); }); return; }
+  }
+});
+$("#sheet").addEventListener("click",e=>{ if(e.target.id==="sheet") closeSheet(); });
+document.addEventListener("submit",e=>{ e.preventDefault(); if(e.target.id==="aForm") saveAction(e.target); if(e.target.id==="pForm") savePeak(e.target); });
+document.addEventListener("input",e=>{
+  if(e.target.id==="qA"){ ui.q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#qA"); n.focus(); n.setSelectionRange(pos,pos); }
+  if(e.target.id==="qP"){ ui.pq=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#qP"); n.focus(); n.setSelectionRange(pos,pos); }
+});
+$("#addBtn").addEventListener("click",()=>actionForm(null));
+$("#logoutBtn").addEventListener("click",async()=>{ await sb.auth.signOut(); show(null); });
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault(); $("#loginMsg").textContent="";
+  const {error}=await sb.auth.signInWithPassword({email:$("#lEmail").value.trim(),password:$("#lPass").value});
+  if(error) $("#loginMsg").textContent = error.message.includes("Invalid") ? "Pogrešan email ili lozinka." : "Greška: "+error.message;
+});
+
+async function show(session){
+  $("#loading").classList.add("hidden");
+  const inn=!!session;
+  $("#loginView").classList.toggle("hidden",inn); $("#appView").classList.toggle("hidden",!inn);
+  $("#nav").classList.toggle("hidden",!inn); $("#logoutBtn").classList.toggle("hidden",!inn);
+  if(inn) await refresh();
+}
+let lastUser=undefined;
+sb.auth.onAuthStateChange((ev,session)=>{ const u=session?.user?.id||null; if(u!==lastUser){ lastUser=u; show(session); } });
+
+if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){} }
+}
+</script>
+</body>
+</html>
