@@ -123,6 +123,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--glow);outline-of
 .bars .track{height:16px;background:var(--line);border-radius:4px;overflow:hidden}.bars .fill{height:100%;background:var(--glow);border-radius:4px}
 .bars .v{text-align:right;white-space:nowrap;color:var(--mute)}
 .pend .num{flex:none}.pend{display:flex;gap:12px;align-items:center;background:var(--todobg);color:var(--todo);border-radius:14px;padding:12px 14px;border:0;width:100%;text-align:left;cursor:pointer;font-size:15px}
+.ctab{width:100%;border-collapse:collapse;font-size:15px}
+.ctab th,.ctab td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.ctab th:first-child,.ctab td:first-child{text-align:left;white-space:normal}
+.ctab th button{background:none;border:0;padding:4px 0;font:inherit;font-weight:600;color:var(--mute);cursor:pointer;min-height:36px}
+.ctab th button[aria-pressed=true]{color:var(--glow)}
+.ctab td.z{color:var(--mute)}
+.bkwarn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px}
 .toplist .t{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .toplist .t:last-child{border:0}.toplist .h{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:20px;white-space:nowrap}
 </style>
@@ -196,7 +203,7 @@ const CTRY = {"bosna i hercegovina":"BiH","bosna":"BiH","bih":"BiH","b&h":"BiH",
  "maroko":"Maroko","francuska":"Francuska","portugal":"Portugal","gruzija":"Gruzija","švajcarska":"Švajcarska","turska":"Turska","kosovo":"Kosovo"};
 const normC = s => !s ? (s||null) : s.split("/").map(x=>{const t=x.trim(); return CTRY[t.toLowerCase()]||t;}).filter(Boolean).join("/");
 let D = {peaks:[],actions:[],links:[]};
-let ui = {tab:"pregled", year:"Sve", type:"Svi", q:"", pf:"2000", pq:"", sf:"akcije"};
+let ui = {csort:"trips", tab:"pregled", year:"Sve", type:"Svi", q:"", pf:"2000", pq:"", sf:"akcije"};
 try{ Object.assign(ui, JSON.parse(localStorage.getItem("pd_ui")||"{}")); }catch(e){}
 const saveUi = () => { try{ localStorage.setItem("pd_ui", JSON.stringify(ui)); }catch(e){} };
 
@@ -244,11 +251,38 @@ function render(){
   window.scrollTo(0,0);
 }
 
+function countryStats(){
+  const m={}; const get=c=>m[c]??={c,trips:new Set(),days:0,peaks:new Set()};
+  const split=s=>(s||"").split("/").map(x=>x.trim()).filter(Boolean).map(x=>x==="?"?"Nepoznata":x);
+  const dayN=a=>(a.date_from&&a.date_to)?Math.max(1,Math.round((Date.parse(a.date_to)-Date.parse(a.date_from))/864e5)+1):1;
+  D.actions.forEach(a=>split(a.country).forEach(c=>{ const r=get(c); r.trips.add(a.tour?"t:"+a.tour:"a:"+a.id); r.days+=dayN(a); }));
+  D.links.forEach(l=>{ if(!l.summited) return; const p=byId[l.peak_id]; if(p) split(p.country).forEach(c=>get(c).peaks.add(p.id)); });
+  return Object.values(m).map(r=>({c:r.c,trips:r.trips.size,days:r.days,peaks:r.peaks.size}));
+}
+function countryTable(){
+  const k=ui.csort||"trips"; const rows=countryStats().sort((a,b)=> k==="c" ? a.c.localeCompare(b.c,"sr") : (b[k]-a[k]) || (b.trips-a.trips) || a.c.localeCompare(b.c,"sr"));
+  const th=(key,t)=>`<th><button data-csort="${key}" aria-pressed="${k===key}">${t}${k===key?(key==="c"?" ↑":" ↓"):""}</button></th>`;
+  return `<table class="ctab"><thead><tr>${th("c","Država")}${th("trips","Odlasci")}${th("days","Dani")}${th("peaks","Vrhovi")}</tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(r.c)}</td><td>${r.trips}</td><td>${r.days}</td><td class="${r.peaks?"":"z"}">${r.peaks}</td></tr>`).join("")}</tbody></table>`;
+}
+function lastBackup(){ try{ return +localStorage.getItem("pd_lastBackup")||0; }catch(e){ return 0; } }
+function backupCard(){
+  const lb=lastBackup(), days=lb?Math.floor((Date.now()-lb)/864e5):null;
+  const when = lb ? (days===0?"danas":days===1?"juče":`pre ${days} dana`) : "nikad, na ovom uređaju";
+  return `<div class="sec card stack"><h3>Rezervna kopija</h3>
+  ${(!lb||days>30)?`<div class="bkwarn">Besplatan Supabase ne pravi rezervne kopije. Preuzmi kopiju bar jednom mesečno i čuvaj je van telefona (npr. Google Drive ili mejl).</div>`:""}
+  <p class="muted" style="margin:0">Poslednja kopija: ${when}.</p>
+  <button class="btn" data-act="bkJson">Preuzmi kompletnu kopiju (JSON)</button>
+  <div class="formbtns" style="margin-top:0"><button class="btn ghost" data-act="bkCsvA">Akcije za Excel</button><button class="btn ghost" data-act="bkCsvP">Vrhovi za Excel</button></div>
+  <p class="muted" style="margin:0;font-size:13px">JSON služi za vraćanje svih podataka u aplikaciju. Excel fajlovi su za pregled i čuvanje.</p></div>`;
+}
 function vPregled(){
   if(!D.peaks.length && !D.actions.length){
     return `<div class="card stack" style="margin-top:12px"><h2 style="font-size:28px">Dobrodošla!</h2>
     <p style="margin:0">Baza je prazna. Uvezi svoje dosadašnje akcije i vrhove iz pripremljenog spiska (176 akcija, 131 vrh). Sve stavke koje treba proveriti ili dopuniti biće označene.</p>
-    <button class="btn glow" data-act="import">Uvezi moje podatke</button><div id="impMsg" class="muted"></div></div>`;
+    <button class="btn glow" data-act="import">Uvezi moje podatke</button>
+    <label class="btn ghost" style="display:flex;align-items:center;justify-content:center">Vrati iz rezervne kopije (JSON)<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+    <div id="impMsg" class="muted"></div></div>`;
   }
   const A=D.actions, km=A.reduce((s,a)=>s+(+a.distance_km||0),0), up=A.reduce((s,a)=>s+(a.ascent_m||0),0);
   const summ=D.peaks.filter(p=>p._asc>0&&p.height_m);
@@ -256,8 +290,6 @@ function vPregled(){
   const years=[...new Set(A.map(a=>a.year))].sort((a,b)=>b-a);
   const yRows=years.map(y=>{const as=A.filter(a=>a.year===y);return {y,n:as.length,up:as.reduce((s,a)=>s+(a.ascent_m||0),0),km:as.reduce((s,a)=>s+(+a.distance_km||0),0)}});
   const maxUp=Math.max(1,...yRows.map(r=>r.up));
-  const ctry={}; A.forEach(a=>{ if(a.country) a.country.split("/").forEach(c=>ctry[c.trim()]=(ctry[c.trim()]||0)+1); });
-  const cRows=Object.entries(ctry).sort((a,b)=>b[1]-a[1]); const maxC=Math.max(1,...cRows.map(r=>r[1]));
   const top=summ.slice().sort((a,b)=>b.height_m-a.height_m).slice(0,6);
   const pend=A.filter(a=>a.status!=="OK").length+D.peaks.filter(p=>p.status!=="OK").length;
   const tri=`<svg viewBox="0 0 90 60"><path d="M0 60 L30 14 L44 32 L60 6 L90 60Z" fill="#fff"/></svg>`;
@@ -279,9 +311,9 @@ function vPregled(){
   <div class="sec card"><h3>Najviši popeti vrhovi</h3><div class="toplist">
     ${top.map(p=>`<div class="t"><span>${esc(p.name)}<br><span class="muted">${esc(p.country||"")}${p._first?" · "+p._first:""}</span></span><span class="h">${p.height_m} m</span></div>`).join("")}
   </div></div>
-  <div class="sec card"><h3>Po državama</h3><div class="bars">
-    ${cRows.map(([c,n])=>`<div class="b" style="grid-template-columns:7.5em minmax(0,1fr) 2.5em"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${(n/maxC*100).toFixed(1)}%"></div></div><span class="v">${n}</span></div>`).join("")}
-  </div></div>`;
+  <div class="sec card"><h3>Po državama</h3>${countryTable()}
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Odlasci: akcije iste višednevne ture računaju se kao jedan odlazak. Dani: od–do, a jednodnevna akcija kao 1 dan. Vrhovi: različiti popeti vrhovi u toj državi.</p></div>
+  ${backupCard()}`;
 }
 
 function actionCard(a){
@@ -497,6 +529,41 @@ function confirmIn(el, text, fn){
 }
 
 /* ---------- uvoz ---------- */
+const stampDay=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;};
+function download(name,text,type){ const b=new Blob([text],{type}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000); }
+const clean=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!k.startsWith("_")&&k!=="user_id"));
+function markBackup(){ try{ localStorage.setItem("pd_lastBackup",String(Date.now())); }catch(e){} }
+function backupJson(){
+  download(`planinarski-dnevnik-${stampDay()}.json`, JSON.stringify({app:"planinarski-dnevnik",version:1,exported_at:new Date().toISOString(),
+    peaks:D.peaks.map(clean),actions:D.actions.map(clean),action_peaks:D.links.map(clean)}), "application/json");
+  markBackup(); render(); toast("Kopija preuzeta – sačuvaj je i van telefona");
+}
+const cell=v=>{ const s=String(v??""); return /[;"\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+const dec=v=>v==null||v===""?"":String(v).replace(".",",");
+const dmy=v=>{ if(!v) return ""; const [y,m,d]=v.split("-"); return `${d}.${m}.${y}`; };
+function csv(name,head,rows){ download(name,"﻿"+[head,...rows].map(r=>r.map(cell).join(";")).join("\r\n"),"text/csv;charset=utf-8"); markBackup(); render(); }
+function backupCsvA(){
+  csv(`akcije-${stampDay()}.csv`,["Datum od","Datum do","Godina","Akcija","Tip","Vrhovi","Km","Uspon m","Spust m","Klub","Vodič","Država","Tura","Ocena","Beleške","Status"],
+    D.actions.map(a=>[dmy(a.date_from),dmy(a.date_to),a.year,a.title,a.type,(linksA[a.id]||[]).map(l=>{const p=byId[l.peak_id];return p?`${p.name}${l.summited?"":" (nije popet)"}${l.ascents>1?" x"+l.ascents:""}`:""}).join(", "),
+      dec(a.distance_km),a.ascent_m,a.descent_m,a.organizer,a.guide,a.country,a.tour,a.rating,a.notes,a.status]));
+}
+function backupCsvP(){
+  csv(`vrhovi-${stampDay()}.csv`,["Vrh","Visina m","Država","Masiv","Broj uspona","Godine","Status","Napomena"],
+    D.peaks.map(p=>[p.name,p.height_m,p.country,p.massif,p._asc||0,(p._years||[]).join(", "),p.status,p.note]));
+}
+async function putRows(tbl,rows,lbl,msg){ for(let i=0;i<rows.length;i+=100){ msg.textContent=`${lbl}: ${Math.min(i+100,rows.length)} / ${rows.length}`;
+  const r=await sb.from(tbl).insert(rows.slice(i,i+100)); if(r.error) throw r.error; } }
+async function restoreFile(file){
+  const msg=$("#impMsg");
+  try{
+    const j=JSON.parse(await file.text());
+    if(j.app!=="planinarski-dnevnik"||!Array.isArray(j.peaks)||!Array.isArray(j.actions)) throw new Error("Ovo nije rezervna kopija Planinarskog dnevnika.");
+    if(D.peaks.length||D.actions.length) throw new Error("Baza nije prazna – vraćanje radi samo u praznu bazu.");
+    await putRows("peaks",j.peaks.map(clean),"Vrhovi",msg); await putRows("actions",j.actions.map(clean),"Akcije",msg);
+    await putRows("action_peaks",(j.action_peaks||[]).map(clean),"Veze",msg);
+    await refresh(); toast("Podaci vraćeni iz kopije");
+  }catch(e){ msg.textContent="Greška: "+e.message; }
+}
 async function importData(btn){
   const msg=$("#impMsg"); btn.disabled=true;
   try{
@@ -521,6 +588,7 @@ document.addEventListener("click", async e=>{
   if(ds.year){ ui.year=ds.year; saveUi(); render(); return; }
   if(ds.pf){ ui.pf=ds.pf; saveUi(); render(); return; }
   if(ds.sf){ ui.sf=ds.sf; saveUi(); render(); return; }
+  if(ds.csort){ ui.csort=ds.csort; saveUi(); const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   if(ds.editA){ actionForm(D.actions.find(a=>a.id===ds.editA)); return; }
   if(ds.editP){ peakForm(D.peaks.find(p=>p.id===ds.editP)); return; }
   if(ds.okA||ds.okP){ const r=await sb.from(ds.okA?"actions":"peaks").update({status:"OK"}).eq("id",ds.okA||ds.okP);
@@ -550,6 +618,9 @@ document.addEventListener("click", async e=>{
     case "close": closeSheet(); return;
     case "backA": { const pa=pendingAction; pendingAction=null; const keep=draftPeaks; actionForm(pa); draftPeaks=keep; drawSel(); return; }
     case "import": importData(t); return;
+    case "bkJson": backupJson(); return;
+    case "bkCsvA": backupCsvA(); return;
+    case "bkCsvP": backupCsvP(); return;
     case "newpeak": peakForm(null); return;
     case "delA": confirmIn($("#aMsg"),"Sigurno brišeš ovu akciju?",async()=>{ const id=$("#aForm").dataset.id;
       const r=await sb.from("actions").delete().eq("id",id); if(r.error) return $("#aMsg").textContent="Greška: "+r.error.message; closeSheet(); await refresh(); toast("Akcija obrisana"); }); return;
@@ -568,6 +639,7 @@ document.addEventListener("focusin",e=>{ if(e.target.dataset?.ac) showAc(e.targe
 document.addEventListener("focusout",e=>{ const t=e.target; if(t.dataset?.ac){ setTimeout(()=>{ const b=document.querySelector(`[data-sfor="${t.id}"]`); if(b&&document.activeElement!==t) b.innerHTML=""; },250); } });
 document.addEventListener("change",e=>{
   if(e.target.id==="tA"){ ui.type=e.target.value; saveUi(); render(); }
+  if(e.target.id==="restoreFile" && e.target.files[0]) restoreFile(e.target.files[0]);
   const t=e.target.dataset||{};
   if(t.dpm){ $("#"+t.dpm+"cal").dataset.m=e.target.value; drawCal(t.dpm); }
   if(t.dpy){ $("#"+t.dpy+"cal").dataset.y=e.target.value; drawCal(t.dpy); }
